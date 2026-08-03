@@ -17,5 +17,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - name: pack-and-install boundary
+        run: npm run test:pack
       - name: Vendored-schema drift check
         run: npm run check:sync
