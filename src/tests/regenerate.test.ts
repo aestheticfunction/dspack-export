@@ -16,8 +16,10 @@ import type { DspackDocument } from '../types.js';
 
 const configPath = fileURLToPath(new URL('../../fixtures/shadcn-demo/dspack-export.config.json', import.meta.url));
 
-const generate = (): DspackDocument =>
-  generateDocument(loadConfig(configPath), { generatedAt: '2026-06-11T00:00:00.000Z' }).document;
+// The extractor (Babel + react-docgen) is the expensive step: run it ONCE
+// and hand out clones — CI hardware timed the per-test invocation out.
+const base = generateDocument(loadConfig(configPath), { generatedAt: '2026-06-11T00:00:00.000Z' }).document;
+const generate = (): DspackDocument => structuredClone(base);
 
 /** The composer's enrichment: edit components (human-owned), author governance. */
 function enrich(doc: DspackDocument): DspackDocument {

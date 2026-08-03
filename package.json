@@ -1,6 +1,6 @@
 {
   "name": "@aestheticfunction/dspack-export",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Bootstrap a current-spec dspack design-system snapshot from a component codebase (React + Tailwind/shadcn, Vue 3 + Vuetify 3) through a framework-adapter layer",
   "keywords": [
     "dspack",
@@ -37,7 +37,8 @@
     "test": "vitest run",
     "generate:fixture": "npm run build && SOURCE_DATE_EPOCH=1781049600 node dist/cli.js generate --config fixtures/shadcn-demo/dspack-export.config.json",
     "generate:fixture:vue": "npm run build && SOURCE_DATE_EPOCH=1781049600 node dist/cli.js generate --config fixtures/vuetify-demo/dspack-export.config.json",
-    "check:sync": "node scripts/check-sync.mjs"
+    "check:sync": "node scripts/check-sync.mjs",
+    "test:pack": "bash scripts/pack-test.sh"
   },
   "dependencies": {
     "@babel/parser": "^7.28.5",
