@@ -15,6 +15,18 @@ import type { DspackDocument } from '../types.js';
 /** The spec version this release of the tool emits. */
 export const SPEC_VERSION = '0.4';
 
+/**
+ * The ledger format version this release writes. v2 (the ratified
+ * per-component ownership decision, 2026-08-04) adds entry-level hashes for
+ * the components section, the `doNotRediscover` tombstone list, and the
+ * write rule that omits `generated.components` whenever any entry is
+ * human-owned, any tombstone exists, or any orphaned hash exists — which
+ * makes every pre-v2 mutation path fail closed on v2-active documents.
+ * Ledger-v2 documents require this exporter version or later (the ratified
+ * version floor; shipped 0.4.0's pure-addition path cannot honor tombstones).
+ */
+export const LEDGER_VERSION = '2';
+
 /** The sections this tool generates and (while their hashes match) owns. */
 export const GENERATED_SECTIONS = [
   'tokens',
@@ -47,8 +59,14 @@ export const AWAITING_AUTHORSHIP = [
 const BASE_KEYS = new Set(['dspack', 'name', 'description', 'version', 'metadata']);
 
 export interface BootstrapLedger {
+  /** Ledger format version; absent on documents written before v2. */
+  ledger?: string;
   spec: string;
   generated: Record<string, string>;
+  /** v2: per-entry content hashes for the components section (emission order). */
+  components?: Record<string, string>;
+  /** v2: component ids rediscovery must never re-add (plain ids; authored data). */
+  doNotRediscover?: string[];
   awaitingAuthorship: string[];
 }
 
@@ -57,14 +75,31 @@ export function sectionHash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-/** Build the ledger for a freshly assembled document (hashes of present sections only). */
+/**
+ * Build the ledger for a freshly assembled document (hashes of present
+ * sections only). Generation never reads an existing ledger — fresh output
+ * stays a pure function of source — so a fresh document is all tool-owned
+ * with no tombstones and no orphans, and `generated.components` is present
+ * by construction.
+ */
 export function buildLedger(document: DspackDocument): BootstrapLedger {
   const generated: Record<string, string> = {};
   for (const section of GENERATED_SECTIONS) {
     const value = (document as Record<string, unknown>)[section];
     if (value !== undefined) generated[section] = sectionHash(value);
   }
-  return { spec: SPEC_VERSION, generated, awaitingAuthorship: [...AWAITING_AUTHORSHIP] };
+  const componentEntries = ((document as Record<string, unknown>).components ?? {}) as Record<string, unknown>;
+  const components = Object.fromEntries(
+    Object.entries(componentEntries).map(([id, entry]) => [id, sectionHash(entry)]),
+  );
+  return {
+    ledger: LEDGER_VERSION,
+    spec: SPEC_VERSION,
+    generated,
+    components,
+    doNotRediscover: [],
+    awaitingAuthorship: [...AWAITING_AUTHORSHIP],
+  };
 }
 
 export type RegenerationDecision = { allow: true } | { allow: false; reason: string };
@@ -104,9 +139,16 @@ export function decideRegeneration(existingContent: string | null): Regeneration
     (key) => !BASE_KEYS.has(key) && !(key in ledger.generated),
   );
   if (humanSections.length > 0) {
+    // A v2-active document (tombstones, orphans, or enriched entries) omits
+    // generated.components by design, so it lands here: point at the
+    // entry-level path instead of the whole-file one.
+    const v2Hint =
+      ledger.ledger === LEDGER_VERSION
+        ? ' This is a ledger-v2 document; iterate through rediscovery (regenerateSections / the composer), not in-place generate.'
+        : '';
     return {
       allow: false,
-      reason: `the existing document contains human-authored sections (${humanSections.join(', ')}); regenerating would sit alongside content this tool does not own. ${WORKFLOW_HINT}`,
+      reason: `the existing document contains human-authored sections (${humanSections.join(', ')}); regenerating would sit alongside content this tool does not own.${v2Hint} ${WORKFLOW_HINT}`,
     };
   }
 

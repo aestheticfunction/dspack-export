@@ -18,7 +18,7 @@ across frameworks. The active adapter is chosen by an optional `framework` confi
 field, or inferred from component file extensions (`.tsx/.jsx` → React, `.vue` →
 Vue) with a hard error on ambiguous input.
 
-**Status: experimental** (`0.3.0`). Config format and output details may
+**Status: experimental** (`0.5.0`). Config format and output details may
 still change between versions. Published to npm as
 `@aestheticfunction/dspack-export`. The [handbook](docs/handbook.md) covers
 the supported stack, known limitations, and troubleshooting.
@@ -31,6 +31,15 @@ hand-authored downstream, never extracted — the output's
 generated (with content hashes) and which surfaces await authorship. The
 ledger is non-semantic: it exists only so regeneration can make safe
 decisions, and deleting it marks the document fully human-owned.
+
+Since 0.5.0 the ledger is **v2**: ownership of the components section is
+tracked per entry (`ledger.components`, id → hash), so `regenerateSections`
+can refresh untouched entries while preserving enriched ones verbatim. A
+hash whose entry was hand-deleted is deletion memory — rediscovery skips it
+and asks (`deletedAwaitingDecision`) instead of silently restoring it — and
+ids listed in `ledger.doNotRediscover` are never re-added. Any document
+using these v2 states omits the v1 whole-section signal, so older releases
+refuse to touch it rather than mishandle it.
 
 **Regeneration never destroys human-authored content.** If the output file
 contains anything this tool does not own — governance blocks, edited

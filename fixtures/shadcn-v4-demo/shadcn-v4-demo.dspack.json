@@ -9,6 +9,7 @@
     "source": "fixtures/shadcn-v4-demo",
     "note": "Generated snapshot. Hand-authored sections (patterns, antiPatterns, whenToUse, accessibility, composition, constraints) are not generated; regeneration refuses to overwrite a document containing human-authored content (see metadata[\"x-bootstrap\"]).",
     "x-bootstrap": {
+      "ledger": "2",
       "spec": "0.4",
       "generated": {
         "tokens": "a6f0f842d11f89823929bb7e3df4d40c19357c119dd42a687e0adbd1fa8e58d0",
@@ -17,6 +18,10 @@
         "themes": "fafbb44d5be2b3a7954c6cb4fb1590a669e8aa1c84eecb3ad15b421e14a0042b",
         "layout": "0b92b1df3e314dcb730718fd0c087a680750c7a3a33f16f2f1c0a6d885c4c585"
       },
+      "components": {
+        "button": "0af3dda0e80d46130863b999b31ebe5c30903789a8329755294cf1c3bb497cbf"
+      },
+      "doNotRediscover": [],
       "awaitingAuthorship": [
         "categories",
         "intents",

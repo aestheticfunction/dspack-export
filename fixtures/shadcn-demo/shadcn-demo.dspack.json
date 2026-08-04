@@ -9,6 +9,7 @@
     "source": "fixtures/shadcn-demo",
     "note": "Generated snapshot. Hand-authored sections (patterns, antiPatterns, whenToUse, accessibility, composition, constraints) are not generated; regeneration refuses to overwrite a document containing human-authored content (see metadata[\"x-bootstrap\"]).",
     "x-bootstrap": {
+      "ledger": "2",
       "spec": "0.4",
       "generated": {
         "tokens": "d031a79c0a10556c38b099145be82d26eed263713c60922efab56338aca69f15",
@@ -17,6 +18,16 @@
         "themes": "46510dd813828a275bd601d0f0348934b9cd1b8b29b4cc525538472f3958173f",
         "layout": "84240158ff29a8c25fd428fdf24f3409df36710fabef89086d711704bc0130c2"
       },
+      "components": {
+        "badge": "8441ce8aef1597b09e3e9ad14e71e1dba5b00e519a90b7e0cfd139263d4085f6",
+        "button": "115d3bed70bd9ceab5338e9f1e3e379ac61f3b0c35992ee83fe7dd59e6dfb573",
+        "card": "3c0e8da41c1130bd245a08bea4c9287812cfe449a5e468dd03e7c3c36c459644",
+        "card-header": "5467b6377f5a356856ab89ba2a45120b89b2e98a1f926b842d95339b5dadcc8a",
+        "card-title": "b475008cd40f61288baa5bd7af9c7a947bdd0a890756ee865025b2a83f51d479",
+        "card-content": "6464cf3e1ef6f041a2feb434c95bd74cd6a92ef023f900d4c7b5bf5f05a573df",
+        "input": "e591c2b2c642c2a169fdead4a85ccc4123a76db88d7cfb918a32f9aca6677a9c"
+      },
+      "doNotRediscover": [],
       "awaitingAuthorship": [
         "categories",
         "intents",

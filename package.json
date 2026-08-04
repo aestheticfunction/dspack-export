@@ -1,6 +1,6 @@
 {
   "name": "@aestheticfunction/dspack-export",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Bootstrap a current-spec dspack design-system snapshot from a component codebase (React + Tailwind/shadcn, Vue 3 + Vuetify 3) through a framework-adapter layer",
   "keywords": [
     "dspack",
@@ -58,6 +58,7 @@
     "@types/react": "^18.3.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dspack-export-shipped": "npm:@aestheticfunction/dspack-export@^0.4.0",
     "react": "^18.3.1",
     "tailwind-merge": "^2.6.0",
     "vitest": "^3.0.0",
