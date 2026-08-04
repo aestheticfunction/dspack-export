@@ -4,11 +4,12 @@
   "description": "Fixture exercising DTCG design-token-file import alongside CSS token extraction.",
   "version": "1.0.0",
   "metadata": {
-    "generatedBy": "@aestheticfunction/dspack-export@0.3.0",
+    "generatedBy": "@aestheticfunction/dspack-export@0.5.0",
     "generatedAt": "2026-06-10T00:00:00.000Z",
     "source": "fixtures/dtcg-tokens-demo",
     "note": "Generated snapshot. Hand-authored sections (patterns, antiPatterns, whenToUse, accessibility, composition, constraints) are not generated; regeneration refuses to overwrite a document containing human-authored content (see metadata[\"x-bootstrap\"]).",
     "x-bootstrap": {
+      "ledger": "2",
       "spec": "0.4",
       "generated": {
         "tokens": "6ff5c3fd63f4ba56337320d79583982bfce66919a3552f4938e95cbd1005326c",
@@ -17,6 +18,10 @@
         "themes": "8fec47475f975ca9da6b547d5bd2d8ab5ac0f1c126ce98bb0614c01f39a66dad",
         "layout": "84240158ff29a8c25fd428fdf24f3409df36710fabef89086d711704bc0130c2"
       },
+      "components": {
+        "button": "ec7d55f9e100fbe58ef0f9a407882592f681515d365aeba6849d797f847aad45"
+      },
+      "doNotRediscover": [],
       "awaitingAuthorship": [
         "categories",
         "intents",

@@ -47,17 +47,23 @@ describe('regenerateSections', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    // Human-owned components preserved: the enrichment survives.
-    expect(result.report.preservedHumanOwned).toContain('components');
+    // v2: ownership is entry-level — the enriched entry is preserved while
+    // its untouched siblings stay tool-owned (L1a resolved).
+    expect(result.report.components.preservedEnriched.map((p) => p.id)).toContain('button');
     expect((result.document as any).components.button.whenToUse).toBe('Any user-initiated action.');
     expect((result.document as any).components.button.props.label.required).toBe(true);
     // Governance carried over verbatim.
     expect((result.document as any).intents[0].id).toBe('demo-intent');
     // Untouched generated sections refresh (tokens hash still matches).
     expect(result.report.refreshed).toContain('tokens');
-    // The human-owned recorded hash is untouched, so the signal survives:
+    // v2 write rule: an enriched entry exists, so the legacy section-level
+    // signal is omitted and pre-v2 mutation paths fail closed.
     const ledger = (result.document as any).metadata['x-bootstrap'];
-    expect(sectionHash((result.document as any).components)).not.toBe(ledger.generated.components);
+    expect(ledger.generated.components).toBeUndefined();
+    // Enriched after v2: human-owned via the STALE recorded hash (the
+    // migrated form is absent-from-map; both classify identically).
+    expect(ledger.components.button).toBeDefined();
+    expect(ledger.components.button).not.toBe(sectionHash((result.document as any).components.button));
     expect(sectionHash((result.document as any).tokens)).toBe(ledger.generated.tokens);
   });
 
@@ -68,7 +74,7 @@ describe('regenerateSections', () => {
     const result = regenerateSections(existing, fresh as DspackDocument);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.report.addedComponents).toEqual(['brand-new']);
+    expect(result.report.components.added).toEqual(['brand-new']);
     expect((result.document as any).components['brand-new'].name).toBe('BrandNew');
     // Existing entries untouched by the addition.
     expect((result.document as any).components.button.whenToUse).toBe('Any user-initiated action.');
@@ -101,6 +107,11 @@ describe('regenerateSections', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.report.preservedHumanOwned).toEqual([]);
-    expect(result.report.addedComponents).toEqual([]);
+    expect(result.report.components.added).toEqual([]);
+    expect(result.report.components.preservedEnriched).toEqual([]);
+    expect(result.report.components.deletedAwaitingDecision).toEqual([]);
+    // Untouched bootstrap: every entry unchanged, the legacy signal present.
+    expect(result.report.components.unchanged.length).toBeGreaterThan(0);
+    expect((result.document as any).metadata['x-bootstrap'].generated.components).toBeDefined();
   });
 });

@@ -4,17 +4,26 @@
   "description": "Demo Vue 3 + Vuetify 3 design system used as the dspack-export Vue golden fixture.",
   "version": "1.0.0",
   "metadata": {
-    "generatedBy": "@aestheticfunction/dspack-export@0.3.0",
+    "generatedBy": "@aestheticfunction/dspack-export@0.5.0",
     "generatedAt": "2026-06-10T00:00:00.000Z",
     "source": "fixtures/vuetify-demo",
     "note": "Generated snapshot. Hand-authored sections (patterns, antiPatterns, whenToUse, accessibility, composition, constraints) are not generated; regeneration refuses to overwrite a document containing human-authored content (see metadata[\"x-bootstrap\"]).",
     "x-bootstrap": {
+      "ledger": "2",
       "spec": "0.4",
       "generated": {
         "tokens": "411ade9c82231a3fcb56a281e79f25d4eb3f8e10001e2c7d06b7ff8dff9bec66",
         "components": "7aa04b6cb24b0dd8d580503f82e2b7fc5f9962f2e94bea402f4252ff1f02fb77",
         "frameworkBindings": "3d6893c966874d773c2c3ebcfbedbb481b4947ec86f986aa30855ccda7ef970c"
       },
+      "components": {
+        "app-button": "5f8b7e9c5cc1047b4412b73f2c2f02f1f4af5de5a5db92057f8bf21b167caa10",
+        "array-props": "915f61261be849baf83acf4d99b2f2c8fd1ce773aeb4532a8b1499534a57fab0",
+        "data-card": "7e50dfc649665d79778377450c54f1f101d7a868ef06549e7400b982c22251b0",
+        "form-field": "0e6d1a7d82a2ac74c612a2f8461cf3d363a6cc1135898285e5c1278f02cd995c",
+        "status-badge": "60cb70dd7d6bfbb788cd52bc3599e2fc4d2dfb55a889100fa35c78807f2c92bf"
+      },
+      "doNotRediscover": [],
       "awaitingAuthorship": [
         "categories",
         "intents",

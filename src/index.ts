@@ -20,6 +20,7 @@ export { generateDocument, generatedAtFromEnv, GENERATOR_VERSION, type GenerateR
 export {
   GENERATED_SECTIONS,
   AWAITING_AUTHORSHIP,
+  LEDGER_VERSION,
   buildLedger,
   decideRegeneration,
   sectionHash,
@@ -27,7 +28,14 @@ export {
   type RegenerationDecision,
 } from './emit/bootstrap.js';
 export { validateDspack } from './emit/validate.js';
-export { regenerateSections, type RegenerateSectionsResult, type RegenerateReport } from './regenerate.js';
+export {
+  regenerateSections,
+  type RegenerateOptions,
+  type RegenerateSectionsResult,
+  type RegenerateReport,
+  type ComponentReport,
+  type FreshFact,
+} from './regenerate.js';
 export type { DspackDocument } from './types.js';
 
 export interface ExportProjectResult {
