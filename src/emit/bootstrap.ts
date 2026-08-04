@@ -135,6 +135,29 @@ export function decideRegeneration(existingContent: string | null): Regeneration
     };
   }
 
+  // v2 standing decisions: the whole-file path cannot honor tombstones or
+  // deletion memory, so their presence refuses outright — including when the
+  // components section itself was hand-deleted (no other check would see
+  // that). Entry-level iteration lives in regenerateSections.
+  if (ledger.ledger === LEDGER_VERSION) {
+    const tombstones = Array.isArray(ledger.doNotRediscover) ? ledger.doNotRediscover : [];
+    if (tombstones.length > 0) {
+      return {
+        allow: false,
+        reason: `the document carries standing doNotRediscover decisions (${tombstones.join(', ')}); whole-file regeneration would erase them. Iterate through rediscovery (regenerateSections / the composer) instead. ${WORKFLOW_HINT}`,
+      };
+    }
+    const map = ledger.components !== null && typeof ledger.components === 'object' && !Array.isArray(ledger.components) ? ledger.components : {};
+    const entries = (existing.components ?? {}) as Record<string, unknown>;
+    const orphans = Object.keys(map).filter((id) => !(id in entries));
+    if (orphans.length > 0) {
+      return {
+        allow: false,
+        reason: `the ledger carries deletion memory for ${orphans.join(', ')} (entries removed, decision pending); whole-file regeneration would erase it. Resolve through rediscovery (regenerateSections / the composer) instead. ${WORKFLOW_HINT}`,
+      };
+    }
+  }
+
   const humanSections = Object.keys(existing).filter(
     (key) => !BASE_KEYS.has(key) && !(key in ledger.generated),
   );

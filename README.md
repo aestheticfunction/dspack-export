@@ -42,8 +42,9 @@ re-authored as a sub-component of another entry reports `restoredConflict`
 until you decide: tombstone it to keep the nested form, or pass
 `regenerateSections(existing, fresh, { restoreTopLevel: [id] })` to restore
 the top-level entry alongside it. Any document using these v2 states omits
-the v1 whole-section signal, so older releases refuse to touch it rather
-than mishandle it.
+the v1 whole-section signal, so older releases' whole-file regeneration
+refuses to touch it; the 0.4.0 merge path predates tombstones, which is
+why ledger-v2 documents require 0.5.0 or later.
 
 **Regeneration never destroys human-authored content.** If the output file
 contains anything this tool does not own — governance blocks, edited

@@ -35,11 +35,16 @@ the two granularity limitations recorded in #13.
   `suppressedButPresent`.
 - **Fail-closed against pre-v2 tooling**: `generated.components` (the v1
   whole-section signal) is written only when every entry is tool-owned and
-  no tombstone or orphan exists. Any v2-active document therefore refuses
-  under shipped 0.4.0's `decideRegeneration`/`regenerateSections` — byte-
-  tested against the published package (`dspack-export-shipped` devDep).
-  Ledger-v2 documents require this version or later (version floor; the
-  ratified alternative to patching 0.4.x).
+  no tombstone or orphan exists, so any v2-active document refuses under
+  shipped 0.4.0's `decideRegeneration` (the whole-file path) — byte-tested
+  against the published package (`dspack-export-shipped` devDep). This
+  release also teaches `decideRegeneration` to refuse whenever a v2 ledger
+  carries tombstones or deletion memory, even if the components section
+  was hand-deleted. Honest limit: shipped 0.4.0's `regenerateSections`
+  predates tombstones and treats the unrecorded section as human-owned
+  pure-addition — it would re-add suppressed ids. That is exactly why
+  **ledger-v2 documents require this version or later** (the ratified
+  version floor rather than a 0.4.x patch).
 - **`freshDelta`** on preserved human-owned entries: fresh-side facts only
   (added props/variants/enum values, changed scalars, with values and
   JSON-pointer-like paths), report-only, never persisted, never a merge.
@@ -54,8 +59,18 @@ the two granularity limitations recorded in #13.
 - Regeneration report gains per-entry classifications (`added`, `refreshed`,
   `unchanged`, `readopted`, `preservedEnriched`, `removedWithSource`,
   `keptMissingInFresh`, `deletedAwaitingDecision`, `suppressed`,
-  `suppressedButPresent`, `restoredConflict`, `entryHashRetired`) so callers
-  (the Studio composer) can present every decision explicitly.
+  `suppressedButPresent`, `restoredConflict`, `restoredTopLevel`) so callers
+  (the Studio composer) can present every decision explicitly. Deletion
+  memory is never auto-retired: an orphan whose id is also absent from
+  fresh extraction keeps its record and keeps asking (a transient
+  extraction absence must not turn a recorded deletion into a future
+  silent re-add).
+- **Migration asks instead of guessing**: a v1 human-owned components
+  section cannot distinguish "hand-deleted" from "newly discovered since
+  the snapshot", so the migration run seeds deletion memory for every
+  fresh-only id and reports it `deletedAwaitingDecision` — nothing is
+  silently added across the v1→v2 boundary. Restoring is one explicit
+  decision (`restoreTopLevel`, or clear the memory and rediscover).
 - `LEDGER_VERSION`, `ComponentReport`, and `FreshFact` are exported;
   golden fixtures regenerated with v2 ledgers; the pack-and-install
   boundary test now exercises orphan skip-and-ask and tombstone suppression

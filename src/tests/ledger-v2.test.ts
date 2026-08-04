@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../config.js';
 import { generateDocument } from '../generate.js';
-import { sectionHash } from '../emit/bootstrap.js';
+import { decideRegeneration, sectionHash } from '../emit/bootstrap.js';
 import { regenerateSections } from '../regenerate.js';
 import type { DspackDocument } from '../types.js';
 // The exact published 0.4.0 decision table — the live-hazard fixture.
@@ -397,5 +397,171 @@ describe('restoredConflict explicit resolutions (ratified 2026-08-04)', () => {
     // Malformed option shape.
     const malformed = regenerateSections(structuredClone(generate()), generate(), { restoreTopLevel: [42] } as any);
     expect(malformed.ok).toBe(false);
+  });
+});
+
+describe('release-verification pins (adversarial sweep, 2026-08-04)', () => {
+  it('decideRegeneration refuses v2 standing decisions even when the components section was hand-deleted', () => {
+    // Tombstones survive only if the whole-file path reads the LEDGER — with
+    // the components key gone, no other check would see them.
+    const dead = structuredClone(generate()) as any;
+    delete dead.components;
+    delete dead.metadata['x-bootstrap'].generated.components;
+    dead.metadata['x-bootstrap'].components = {};
+    dead.metadata['x-bootstrap'].doNotRediscover = ['badge'];
+    const vTomb = decideRegeneration(JSON.stringify(dead));
+    expect(vTomb.allow).toBe(false);
+    if (!vTomb.allow) expect(vTomb.reason).toContain('doNotRediscover');
+
+    const orphaned = structuredClone(generate()) as any;
+    delete orphaned.components; // every recorded hash is now deletion memory
+    delete orphaned.metadata['x-bootstrap'].generated.components;
+    const vOrph = decideRegeneration(JSON.stringify(orphaned));
+    expect(vOrph.allow).toBe(false);
+    if (!vOrph.allow) expect(vOrph.reason).toContain('deletion memory');
+  });
+
+  it('v1 human-owned migration never silently restores an absence: every fresh-only id asks', () => {
+    const existing = enrich(generate()) as any;
+    delete existing.metadata['x-bootstrap'].ledger;
+    delete existing.metadata['x-bootstrap'].components;
+    delete existing.metadata['x-bootstrap'].doNotRediscover;
+    delete existing.components.badge; // the hand-deletion 0.4.0 could not remember
+    const r = regenerateSections(existing as DspackDocument, generate());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.report.migration).toBe('human-owned');
+    expect((r.document as any).components.badge).toBeUndefined(); // NOT restored
+    expect(r.report.components.added).toEqual([]);
+    expect(r.report.components.deletedAwaitingDecision).toContain('badge');
+    expect(ledgerOf(r.document).components.badge).toBeDefined(); // memory seeded
+    // The seeded memory persists: the next run still asks.
+    const r2 = regenerateSections(r.document, generate());
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect((r2.document as any).components.badge).toBeUndefined();
+    expect(r2.report.components.deletedAwaitingDecision).toContain('badge');
+    // And restoring stays one explicit decision away.
+    const restored = regenerateSections(r.document, generate(), { restoreTopLevel: ['badge'] });
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+    expect((restored.document as any).components.badge).toBeDefined();
+  });
+
+  it('a transient extraction absence never destroys deletion memory', () => {
+    const existing = structuredClone(generate()) as any;
+    delete existing.components.badge; // orphan with memory
+    const freshWithout = structuredClone(generate()) as any;
+    delete freshWithout.components.badge;
+    delete freshWithout.metadata['x-bootstrap'].components.badge;
+    const r1 = regenerateSections(existing as DspackDocument, freshWithout as DspackDocument);
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    expect(r1.report.components.deletedAwaitingDecision).toContain('badge');
+    expect(ledgerOf(r1.document).components.badge).toBeDefined(); // kept, not retired
+    // The source id returns: STILL asks — never a silent re-add.
+    const r2 = regenerateSections(r1.document, generate());
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect((r2.document as any).components.badge).toBeUndefined();
+    expect(r2.report.components.deletedAwaitingDecision).toContain('badge');
+  });
+
+  it('components: null is a pathed refusal, not a crash; malformed shapes name their paths', () => {
+    const nullMap = structuredClone(generate()) as any;
+    nullMap.metadata['x-bootstrap'].components = null;
+    const rn = regenerateSections(nullMap as DspackDocument, generate());
+    expect(rn.ok).toBe(false);
+    if (!rn.ok) expect((rn as any).findings?.some((f: any) => f.path === '/metadata/x-bootstrap/components')).toBe(true);
+
+    const badTombs = structuredClone(generate()) as any;
+    badTombs.metadata['x-bootstrap'].doNotRediscover = [42];
+    const rt = regenerateSections(badTombs as DspackDocument, generate());
+    expect(rt.ok).toBe(false);
+    if (!rt.ok) expect((rt as any).findings?.some((f: any) => f.path === '/metadata/x-bootstrap/doNotRediscover')).toBe(true);
+
+    const badVersion = structuredClone(generate()) as any;
+    badVersion.metadata['x-bootstrap'].ledger = '3';
+    const rv = regenerateSections(badVersion as DspackDocument, generate());
+    expect(rv.ok).toBe(false);
+    if (!rv.ok) expect((rv as any).findings?.some((f: any) => f.path === '/metadata/x-bootstrap/ledger')).toBe(true);
+  });
+
+  it('every unhonorable intent is named; a mixed list is never partially honored', () => {
+    const doc = structuredClone(generate()) as any;
+    delete doc.components.badge; // a VALID restore target sits in the list
+    const r = regenerateSections(doc as DspackDocument, generate(), { restoreTopLevel: ['badge', 'button', 'nope'] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.reason).toContain("'button'"); // already present
+      expect(r.reason).toContain("'nope'"); // missing from fresh
+    }
+    const again = regenerateSections(doc as DspackDocument, generate());
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect((again.document as any).components.badge).toBeUndefined(); // valid intent was NOT honored
+  });
+
+  it('tool-owned v1 migration attributes EVERY entry and genuinely refreshes changed source', () => {
+    const existing = structuredClone(generate()) as any;
+    delete existing.metadata['x-bootstrap'].ledger;
+    delete existing.metadata['x-bootstrap'].components;
+    delete existing.metadata['x-bootstrap'].doNotRediscover;
+    existing.metadata['x-bootstrap'].generated.components = sectionHash(existing.components);
+    const fresh = structuredClone(generate()) as any;
+    fresh.components.card.description = 'Fresh description from changed source.';
+    fresh.metadata['x-bootstrap'].components.card = sectionHash(fresh.components.card);
+    const r = regenerateSections(existing as DspackDocument, fresh as DspackDocument);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.report.migration).toBe('tool-owned');
+    // The map covers exactly the document ids: nothing left unattributed.
+    expect(Object.keys(ledgerOf(r.document).components).sort()).toEqual(Object.keys((r.document as any).components).sort());
+    // Migrated ownership is real: changed source REFRESHES, nothing is demoted.
+    expect(r.report.components.refreshed).toContain('card');
+    expect(r.report.components.preservedEnriched).toEqual([]);
+    expect(r.report.components.readopted).toEqual([]);
+    expect((r.document as any).components.card.description).toBe('Fresh description from changed source.');
+  });
+
+  it('migration is byte-stable outside x-bootstrap even when fresh metadata differs (both branches)', () => {
+    const freshDifferent = () => {
+      const f = structuredClone(generate()) as any;
+      f.metadata.generatedAt = '2027-01-01T00:00:00.000Z';
+      return f as DspackDocument;
+    };
+    const outside = (d: any) => JSON.stringify({ ...d, metadata: { ...d.metadata, 'x-bootstrap': undefined } });
+    for (const enriched of [false, true]) {
+      const existing = (enriched ? enrich(generate()) : generate()) as any;
+      delete existing.metadata['x-bootstrap'].ledger;
+      delete existing.metadata['x-bootstrap'].components;
+      delete existing.metadata['x-bootstrap'].doNotRediscover;
+      if (!enriched) existing.metadata['x-bootstrap'].generated.components = sectionHash(existing.components);
+      const before = outside(existing);
+      const r = regenerateSections(existing as DspackDocument, freshDifferent());
+      expect(r.ok, `branch enriched=${enriched}`).toBe(true);
+      if (!r.ok) continue;
+      expect(outside(r.document), `branch enriched=${enriched}`).toBe(before);
+    }
+  });
+
+  it('restore with changed source replaces the orphan hash and preserves the nested representation deep-equal', () => {
+    const existing = structuredClone(generate()) as any;
+    existing.components.card.composition = {
+      subComponents: [{ id: 'badge', name: 'Badge', description: 'Now a sub of card.', acceptsChildren: 'text' }],
+    };
+    delete existing.components.badge;
+    const orphanHash = existing.metadata['x-bootstrap'].components.badge;
+    const cardAsAuthored = structuredClone(existing.components.card);
+    const fresh = structuredClone(generate()) as any;
+    fresh.components.badge.description = 'Changed in source since the deletion.';
+    fresh.metadata['x-bootstrap'].components.badge = sectionHash(fresh.components.badge);
+    const r = regenerateSections(existing as DspackDocument, fresh as DspackDocument, { restoreTopLevel: ['badge'] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(ledgerOf(r.document).components.badge).toBe(sectionHash(fresh.components.badge));
+    expect(ledgerOf(r.document).components.badge).not.toBe(orphanHash); // replaced, never kept
+    expect((r.document as any).components.badge.description).toBe('Changed in source since the deletion.');
+    expect((r.document as any).components.card).toEqual(cardAsAuthored); // nested rep byte-faithful
   });
 });

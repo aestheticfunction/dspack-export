@@ -85,8 +85,6 @@ export interface ComponentReport {
   /** Explicit restoreTopLevel intents honored: restored tool-owned from fresh.
       When parent is present, both representations now exist in the document. */
   restoredTopLevel: Array<{ id: string; parent?: string }>;
-  /** Orphaned hashes whose id vanished from source too: record retired. */
-  entryHashRetired: string[];
 }
 
 /** One fresh-side fact on a preserved entry. Report-only; never persisted. */
@@ -111,10 +109,10 @@ function validateLedgerShape(ledger: BootstrapLedger): LedgerFinding[] {
   if (ledger.ledger !== undefined && ledger.ledger !== LEDGER_VERSION) {
     findings.push({ path: `${base}/ledger`, message: `unknown ledger version '${String(ledger.ledger)}' (this tool understands '${LEDGER_VERSION}')` });
   }
-  if (ledger.ledger === LEDGER_VERSION && (ledger.components === undefined || typeof ledger.components !== 'object' || Array.isArray(ledger.components))) {
+  if (ledger.ledger === LEDGER_VERSION && (ledger.components === undefined || ledger.components === null || typeof ledger.components !== 'object' || Array.isArray(ledger.components))) {
     findings.push({ path: `${base}/components`, message: 'ledger declares v2 but carries no per-entry hash map (partially migrated state)' });
   }
-  if (ledger.components !== undefined && typeof ledger.components === 'object' && !Array.isArray(ledger.components)) {
+  if (ledger.components !== undefined && ledger.components !== null && typeof ledger.components === 'object' && !Array.isArray(ledger.components)) {
     for (const [id, hash] of Object.entries(ledger.components)) {
       if (typeof hash !== 'string' || !HEX64.test(hash)) {
         findings.push({ path: `${base}/components/${id}`, message: 'per-entry hash is not a sha256 hex string' });
@@ -237,7 +235,6 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
       suppressedButPresent: [],
       restoredConflict: [],
       restoredTopLevel: [],
-      entryHashRetired: [],
     },
   };
 
@@ -289,6 +286,20 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
   const freshComponents = ((fresh as Record<string, unknown>).components as Record<string, unknown> | undefined) ?? {};
   const subVocab = subVocabulary(existingComponents);
   const tombstoneSet = new Set(tombstones);
+
+  // A v1 human-owned section cannot distinguish "hand-deleted" from "newly
+  // discovered since the snapshot" — absence of a record is only evidence
+  // once v2 has been writing records. Seed deletion memory for every
+  // fresh-only id so THIS run asks (deletedAwaitingDecision) instead of
+  // silently adding; restoring is one explicit decision away. Sub-vocabulary
+  // ids are excluded — the conflict classification is their protection —
+  // and tombstoned ids already carry their decision.
+  if (report.migration === 'human-owned') {
+    for (const [id, freshEntry] of Object.entries(freshComponents)) {
+      if (id in existingComponents || tombstoneSet.has(id) || subVocab.has(id)) continue;
+      entryHashes[id] = sectionHash(freshEntry);
+    }
+  }
 
   // Restore intents are explicit owner decisions: honor them exactly or
   // refuse the whole run with every problem named — never partially.
@@ -398,10 +409,14 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
     outHashes[id] = sectionHash(freshEntry);
   }
 
-  // Orphans whose id vanished from source too: nothing left to decide.
+  // Orphans whose id is absent from fresh too: the memory KEEPS. A transient
+  // extraction absence must never convert a recorded deletion into a future
+  // silent re-add; retirement only happens through an explicit decision
+  // (restore clears the memory, or a tombstone supersedes it).
   for (const id of Object.keys(entryHashes)) {
     if (!(id in existingComponents) && !(id in freshComponents) && !tombstoneSet.has(id)) {
-      c.entryHashRetired.push(id);
+      c.deletedAwaitingDecision.push(id);
+      outHashes[id] = entryHashes[id];
     }
   }
 
@@ -413,8 +428,10 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
   if (allToolOwned && !orphansExist && tombstones.length === 0) {
     mergedGenerated.components = sectionHash(out);
   }
-  // else: omitted — shipped 0.4.0 paths then refuse (components present in the
-  // document, absent from `generated` = its human-authored-sections branch).
+  // else: omitted — shipped 0.4.0's decideRegeneration (the whole-file path)
+  // then refuses. Its regenerateSections predates tombstones and treats the
+  // unrecorded section as human-owned pure-addition — which is exactly why
+  // ledger-v2 documents require this version or later (the version floor).
 
   const metadata = { ...(merged.metadata as Record<string, unknown>) };
   metadata['x-bootstrap'] = {

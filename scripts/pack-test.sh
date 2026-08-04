@@ -102,5 +102,8 @@ TYPES
 "$OLDPWD/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module node16 --moduleResolution node16 smoke-types.mts
 echo "type surface: OK"
 
-./node_modules/.bin/dspack-export --help 2>/dev/null | head -1 >/dev/null || node node_modules/.bin/dspack-export 2>/dev/null || true
-node -e "const p=require('@aestheticfunction/dspack-export/package.json'); if(p.version!=='0.5.0') throw new Error('version mismatch: '+p.version); console.log('bin + version OK:', p.version)"
+# The bin must actually run from the tarball: validate the committed golden
+# (a real invocation with a real exit code — no swallowed failures).
+node node_modules/.bin/dspack-export validate "$OLDPWD/fixtures/shadcn-demo/shadcn-demo.dspack.json" >/dev/null
+echo "bin runs: OK"
+node -e "const p=require('@aestheticfunction/dspack-export/package.json'); if(p.version!=='0.5.0') throw new Error('version mismatch: '+p.version); console.log('version OK:', p.version)"
