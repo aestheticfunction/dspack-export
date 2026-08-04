@@ -37,9 +37,13 @@ tracked per entry (`ledger.components`, id → hash), so `regenerateSections`
 can refresh untouched entries while preserving enriched ones verbatim. A
 hash whose entry was hand-deleted is deletion memory — rediscovery skips it
 and asks (`deletedAwaitingDecision`) instead of silently restoring it — and
-ids listed in `ledger.doNotRediscover` are never re-added. Any document
-using these v2 states omits the v1 whole-section signal, so older releases
-refuse to touch it rather than mishandle it.
+ids listed in `ledger.doNotRediscover` are never re-added. An id you
+re-authored as a sub-component of another entry reports `restoredConflict`
+until you decide: tombstone it to keep the nested form, or pass
+`regenerateSections(existing, fresh, { restoreTopLevel: [id] })` to restore
+the top-level entry alongside it. Any document using these v2 states omits
+the v1 whole-section signal, so older releases refuse to touch it rather
+than mishandle it.
 
 **Regeneration never destroys human-authored content.** If the output file
 contains anything this tool does not own — governance blocks, edited

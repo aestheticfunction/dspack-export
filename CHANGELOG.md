@@ -15,6 +15,20 @@ the two granularity limitations recorded in #13.
   from the document is an orphan — rediscovery never silently restores the
   component; it reports `deletedAwaitingDecision` and carries the hash
   forward until a human resolves it.
+- **Explicit `restoredConflict` resolutions**: an id that lives on as
+  authored sub-component vocabulary is never auto-added and its memory is
+  never auto-retired (that would convert an inference into ownership
+  state). The owner resolves it explicitly: *keep nested* (tombstone the
+  id and retire the hash — subsequent runs report `suppressed`, the
+  conflict stops), *restore top-level* (the new
+  `regenerateSections(existing, fresh, { restoreTopLevel: [id] })` intent:
+  restored from fresh as tool-owned, the nested authored representation
+  preserved, the orphaned hash replaced by the restored entry's own,
+  reported as `restoredTopLevel` with the parent named — both
+  representations now exist), or *leave unresolved* (no change, the
+  memory and the report persist). Intents that cannot be honored —
+  already present, tombstoned, missing from fresh — refuse the whole run
+  with every id named; nothing is partially honored.
 - **`doNotRediscover` tombstones** (plain component ids, authored data):
   rediscovery skips them unambiguously (`suppressed`); a tombstoned id that
   is nonetheless present in the document reconciles as

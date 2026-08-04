@@ -82,6 +82,9 @@ export interface ComponentReport {
   suppressedButPresent: string[];
   /** Fresh ids colliding with existing sub-component vocabulary: never auto-added. */
   restoredConflict: Array<{ id: string; parent: string }>;
+  /** Explicit restoreTopLevel intents honored: restored tool-owned from fresh.
+      When parent is present, both representations now exist in the document. */
+  restoredTopLevel: Array<{ id: string; parent?: string }>;
   /** Orphaned hashes whose id vanished from source too: record retired. */
   entryHashRetired: string[];
 }
@@ -171,7 +174,22 @@ function computeFreshDelta(existing: Record<string, unknown>, fresh: Record<stri
   return facts;
 }
 
-export function regenerateSections(existing: DspackDocument, fresh: DspackDocument): RegenerateSectionsResult {
+/**
+ * Explicit owner intents for one regeneration run. Never persisted: a
+ * restore is a one-shot decision, honored (or refused, loudly) this run.
+ */
+export interface RegenerateOptions {
+  /**
+   * Restore these ids from fresh extraction as tool-owned top-level
+   * entries — the ratified "Restore top-level" resolution for
+   * restoredConflict (and an immediate resolution for plain orphans).
+   * Refused fail-closed when an id is already present, tombstoned, or
+   * missing from fresh; nothing is partially honored.
+   */
+  restoreTopLevel?: string[];
+}
+
+export function regenerateSections(existing: DspackDocument, fresh: DspackDocument, options?: RegenerateOptions): RegenerateSectionsResult {
   const existingLedger = ledgerOf(existing);
   if (!existingLedger?.generated) {
     return {
@@ -194,6 +212,14 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
     };
   }
 
+  const restoreIntents = new Set<string>();
+  if (options?.restoreTopLevel !== undefined) {
+    if (!Array.isArray(options.restoreTopLevel) || options.restoreTopLevel.some((id) => typeof id !== 'string')) {
+      return { ok: false, reason: 'restoreTopLevel must be an array of component id strings' };
+    }
+    for (const id of options.restoreTopLevel) restoreIntents.add(id);
+  }
+
   const report: RegenerateReport = {
     refreshed: [],
     preservedHumanOwned: [],
@@ -210,6 +236,7 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
       suppressed: [],
       suppressedButPresent: [],
       restoredConflict: [],
+      restoredTopLevel: [],
       entryHashRetired: [],
     },
   };
@@ -262,6 +289,18 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
   const freshComponents = ((fresh as Record<string, unknown>).components as Record<string, unknown> | undefined) ?? {};
   const subVocab = subVocabulary(existingComponents);
   const tombstoneSet = new Set(tombstones);
+
+  // Restore intents are explicit owner decisions: honor them exactly or
+  // refuse the whole run with every problem named — never partially.
+  const intentProblems: string[] = [];
+  for (const id of restoreIntents) {
+    if (id in existingComponents) intentProblems.push(`'${id}' is already present in the document`);
+    else if (tombstoneSet.has(id)) intentProblems.push(`'${id}' carries a doNotRediscover tombstone; remove the tombstone first`);
+    else if (!(id in freshComponents)) intentProblems.push(`'${id}' is not present in fresh extraction`);
+  }
+  if (intentProblems.length > 0) {
+    return { ok: false, reason: `restoreTopLevel intent(s) cannot be honored: ${intentProblems.join('; ')} (no force override)` };
+  }
   const out: Record<string, unknown> = {};
   const outHashes: Record<string, string> = {};
   const c = report.components;
@@ -323,6 +362,17 @@ export function regenerateSections(existing: DspackDocument, fresh: DspackDocume
     if (id in existingComponents) continue;
     if (tombstoneSet.has(id)) {
       c.suppressed.push(id);
+      continue;
+    }
+    if (restoreIntents.has(id)) {
+      // The ratified "Restore top-level" outcome: restored from fresh as
+      // tool-owned; any nested authored representation stays untouched
+      // (both now exist, and the report says so via parent); the orphaned
+      // hash is replaced by the restored entry's own.
+      const conflictParent = subVocab.get(id);
+      c.restoredTopLevel.push(conflictParent !== undefined ? { id, parent: conflictParent } : { id });
+      out[id] = structuredClone(freshEntry);
+      outHashes[id] = sectionHash(freshEntry);
       continue;
     }
     const parent = subVocab.get(id);

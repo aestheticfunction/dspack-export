@@ -299,3 +299,103 @@ describe('fail-closed states', () => {
     expect((r.document as any).components.badge).toBeDefined(); // report, never delete
   });
 });
+
+describe('restoredConflict explicit resolutions (ratified 2026-08-04)', () => {
+  /** Same evidence shape as the #13 suite: badge restructured under card. */
+  function restructure(doc: DspackDocument): DspackDocument {
+    const e = structuredClone(doc) as any;
+    e.components.card.composition = {
+      subComponents: [
+        { id: 'badge', name: 'Badge', description: 'Now a sub of card.', acceptsChildren: 'text' },
+      ],
+    };
+    delete e.components.badge;
+    return e as DspackDocument;
+  }
+
+  it('outcome 3 (leave unresolved): no change, memory preserved, the conflict keeps reporting', () => {
+    const r1 = regenerateSections(restructure(generate()), generate());
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    expect(ledgerOf(r1.document).components.badge).toBeDefined(); // deletion memory persists
+    const r2 = regenerateSections(r1.document, generate());
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect((r2.document as any).components.badge).toBeUndefined(); // never silently re-added
+    expect(r2.report.components.restoredConflict.map((x) => x.id)).toContain('badge');
+    expect(ledgerOf(r2.document).components.badge).toBeDefined();
+  });
+
+  it('outcome 1 (keep nested): tombstone + retired hash ends the reporting — suppressed, not conflict', () => {
+    const existing = restructure(generate()) as any;
+    // The owner decision the composer's "Keep nested" saves:
+    existing.metadata['x-bootstrap'].doNotRediscover = ['badge'];
+    delete existing.metadata['x-bootstrap'].components.badge;
+    const r = regenerateSections(existing as DspackDocument, generate());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.report.components.suppressed).toContain('badge');
+    expect(r.report.components.restoredConflict).toEqual([]);
+    expect((r.document as any).components.badge).toBeUndefined();
+    // The nested authored representation is preserved unchanged.
+    expect((r.document as any).components.card.composition.subComponents[0].id).toBe('badge');
+  });
+
+  it('outcome 2 (restore top-level): explicit intent restores tool-owned, preserves nested, replaces the hash', () => {
+    const existing = restructure(generate());
+    const freshBadge = (generate() as any).components.badge;
+    const r = regenerateSections(existing, generate(), { restoreTopLevel: ['badge'] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // Restored from fresh, tool-owned, hash replaced with the restored entry's own.
+    expect((r.document as any).components.badge).toEqual(freshBadge);
+    expect(ledgerOf(r.document).components.badge).toBe(sectionHash(freshBadge));
+    // Both representations now exist, and the report says so by name.
+    expect(r.report.components.restoredTopLevel).toEqual([{ id: 'badge', parent: 'card' }]);
+    expect(r.report.components.restoredConflict).toEqual([]);
+    expect((r.document as any).components.card.composition.subComponents[0].id).toBe('badge');
+    // Subsequent runs treat the restored entry as ordinary tool-owned.
+    const r2 = regenerateSections(r.document, generate());
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect(r2.report.components.unchanged).toContain('badge');
+    expect(r2.report.components.restoredConflict).toEqual([]);
+  });
+
+  it('restore intent also serves a plain orphan (immediate restore, no parent reported)', () => {
+    const existing = structuredClone(generate()) as any;
+    delete existing.components.badge;
+    const r = regenerateSections(existing as DspackDocument, generate(), { restoreTopLevel: ['badge'] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect((r.document as any).components.badge).toBeDefined();
+    expect(r.report.components.restoredTopLevel).toEqual([{ id: 'badge' }]);
+    expect(r.report.components.deletedAwaitingDecision).toEqual([]);
+  });
+
+  it('refuses unhonorable or contradictory restore intents, fail-closed with every id named', () => {
+    // Already present in the document.
+    const present = regenerateSections(generate(), generate(), { restoreTopLevel: ['badge'] });
+    expect(present.ok).toBe(false);
+    if (!present.ok) expect(present.reason).toContain("'badge'");
+    // Not present in fresh extraction.
+    const gone = structuredClone(generate()) as any;
+    delete gone.components.badge;
+    const freshWithout = structuredClone(generate()) as any;
+    delete freshWithout.components.badge;
+    delete freshWithout.metadata['x-bootstrap'].components.badge;
+    const missing = regenerateSections(gone as DspackDocument, freshWithout as DspackDocument, { restoreTopLevel: ['badge'] });
+    expect(missing.ok).toBe(false);
+    // Tombstoned: two contradictory owner decisions never auto-resolve.
+    const dead = structuredClone(generate()) as any;
+    delete dead.components.badge;
+    delete dead.metadata['x-bootstrap'].components.badge;
+    dead.metadata['x-bootstrap'].doNotRediscover = ['badge'];
+    const contradicted = regenerateSections(dead as DspackDocument, generate(), { restoreTopLevel: ['badge'] });
+    expect(contradicted.ok).toBe(false);
+    if (!contradicted.ok) expect(contradicted.reason).toContain('tombstone');
+    // Malformed option shape.
+    const malformed = regenerateSections(structuredClone(generate()), generate(), { restoreTopLevel: [42] } as any);
+    expect(malformed.ok).toBe(false);
+  });
+});

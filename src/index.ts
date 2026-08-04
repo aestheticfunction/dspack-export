@@ -30,6 +30,7 @@ export {
 export { validateDspack } from './emit/validate.js';
 export {
   regenerateSections,
+  type RegenerateOptions,
   type RegenerateSectionsResult,
   type RegenerateReport,
   type ComponentReport,

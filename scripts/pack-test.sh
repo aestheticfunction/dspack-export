@@ -54,6 +54,12 @@ if (!r1.ok) throw new Error("orphan merge refused");
 if (r1.document.components.badge !== undefined) throw new Error("orphan silently restored");
 if (!r1.report.components.deletedAwaitingDecision.includes("badge")) throw new Error("deletion not asked about");
 
+// Explicit restore-top-level intent resolves the deletion immediately.
+const restored = regenerateSections(structuredClone(r1.document), exportProject(configPath).document, { restoreTopLevel: ["badge"] });
+if (!restored.ok) throw new Error("restore intent refused");
+if (restored.document.components.badge === undefined) throw new Error("restore intent not honored");
+if (restored.report.components.restoredTopLevel[0]?.id !== "badge") throw new Error("restore not reported");
+
 // Tombstone suppression.
 const tombstoned = structuredClone(r1.document);
 tombstoned.metadata["x-bootstrap"].doNotRediscover = ["badge"];
@@ -72,6 +78,29 @@ if (typeof decideRegeneration !== "function" || GENERATED_SECTIONS.length === 0)
 console.log("pack-and-install smoke: OK (v2 ledger; enrichment + governance preserved; orphan skip-and-ask; tombstone suppression; refusals fail closed)");
 SMOKE
 REPO_ROOT="$OLDPWD" node smoke.mjs
+
+# The published type surface must compile for an external consumer
+# (a Node consumer, hence @types/node — generatedAtFromEnv types ProcessEnv).
+npm install --no-fund --no-audit -D @types/node >/dev/null
+cat > smoke-types.mts <<'TYPES'
+import {
+  exportProject,
+  regenerateSections,
+  decideRegeneration,
+  LEDGER_VERSION,
+  type BootstrapLedger,
+  type RegenerateOptions,
+  type RegenerateReport,
+  type ComponentReport,
+  type FreshFact,
+} from "@aestheticfunction/dspack-export";
+const opts: RegenerateOptions = { restoreTopLevel: ["badge"] };
+const useAll: unknown[] = [exportProject, regenerateSections, decideRegeneration, LEDGER_VERSION, opts];
+export type Surface = [BootstrapLedger, RegenerateReport, ComponentReport, FreshFact];
+export default useAll;
+TYPES
+"$OLDPWD/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module node16 --moduleResolution node16 smoke-types.mts
+echo "type surface: OK"
 
 ./node_modules/.bin/dspack-export --help 2>/dev/null | head -1 >/dev/null || node node_modules/.bin/dspack-export 2>/dev/null || true
 node -e "const p=require('@aestheticfunction/dspack-export/package.json'); if(p.version!=='0.5.0') throw new Error('version mismatch: '+p.version); console.log('bin + version OK:', p.version)"
