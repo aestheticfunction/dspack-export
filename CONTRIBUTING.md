@@ -1,7 +1,7 @@
 # Contributing to dspack-export
 
 dspack-export generates [dspack](https://github.com/aestheticfunction/dspack)
-v0.2 snapshots from component codebases — React + Tailwind/shadcn and
+v0.4 snapshots from component codebases — React + Tailwind/shadcn and
 Vue 3 + Vuetify 3. Contributions — bug
 reports, extraction-gap reports, documentation, and code — are welcome.
 
@@ -30,8 +30,9 @@ diffing, watch mode, CI gates, or write-back will be closed with a pointer
 to this section. This is what keeps the tool small, auditable, and
 maintained.
 
-Deferred-but-in-scope (roadmap, PRs welcome after discussion): a merge
-workflow that preserves hand-authored dspack sections across regeneration,
+Shipped since 0.4.0: section-level regeneration that preserves
+hand-authored dspack content (`regenerateSections()`, library API only —
+a CLI flag for it is still open),
 Storybook enrichment (stories/snippets from the static manifest), compound
 component grouping into `composition.subComponents`, and additional
 extraction conventions — see [docs/maintainership.md](docs/maintainership.md)

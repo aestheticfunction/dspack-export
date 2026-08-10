@@ -69,6 +69,7 @@ Then, from your design-system project (with its own dependencies installed):
 
 ```bash
 dspack-export init                                    # detect conventions, write config
+dspack-export init --force                            # overwrite an existing config
 dspack-export generate --config dspack-export.config.json
 dspack-export validate my-system.dspack.json
 ```

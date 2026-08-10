@@ -1,5 +1,10 @@
 # Alpha Decision Report (2026-06-10)
 
+> **Historical record (alpha, 2026-06).** Kept for provenance. Two claims
+> below are superseded: the tool now emits dspack **v0.4** (not v0.2), and
+> regeneration **refuses** rather than overwriting hand edits (see the
+> [handbook](handbook.md) and README for current behavior).
+
 > **Status update (same day):** the private-alpha gate described in the
 > recommendation below was waived — no additional internal alpha users were
 > available, and the maintainer served as both implementer and alpha user.
