@@ -1,12 +1,12 @@
 # dspack-export — Handbook
 
-Status: **experimental** (`0.2.0-alpha.0`). Not on npm; install from this
-repository. Expect rough edges — please report everything that surprises you
+Status: **experimental** (`0.5.0`), published to npm as
+`@aestheticfunction/dspack-export`. Expect rough edges — please report everything that surprises you
 (see [CONTRIBUTING](../CONTRIBUTING.md) for the issue templates to use).
 
 ## What it does
 
-`dspack-export` generates a [dspack v0.2](https://github.com/aestheticfunction/dspack)
+`dspack-export` generates a [dspack v0.4](https://github.com/aestheticfunction/dspack)
 snapshot of a React + Tailwind/shadcn design system: components and props
 (including cva variant enums and their defaults), semantic color/radius tokens
 from CSS custom properties, dark-theme overrides, layout breakpoints, and React
@@ -60,7 +60,7 @@ ds-mcp --dspack ./your-system.dspack.json
 Deterministic output (reviewable diffs, golden files): set
 `SOURCE_DATE_EPOCH=<seconds>` to pin `metadata.generatedAt`.
 
-## Supported stack (alpha)
+## Supported stack
 
 | Surface | Supported | Notes |
 |---|---|---|
@@ -215,9 +215,12 @@ All relative paths resolve against the config file's directory.
   typing) fall back to AST discovery: present, but with stub descriptions and
   no props.
 - **Hand-authored dspack sections are not generated** (`patterns`,
-  `antiPatterns`, `whenToUse`, `accessibility`, `composition`, `constraints`)
-  and **regeneration overwrites the output file** — keep hand edits in a
-  separate copy for now (a merge workflow is on the roadmap).
+  `antiPatterns`, `whenToUse`, `accessibility`, `composition`, `constraints`).
+  **Regeneration never overwrites them**: `generate` refuses when the output
+  carries human-authored content, and there is deliberately no force flag. To
+  merge fresh extraction into an existing contract, hosts call the
+  `regenerateSections()` library API (see the README) — there is no CLI flag
+  for it yet.
 - **DTCG import is resolved-values-only.** Alias/reference values are skipped
   (resolve them in your token tool first); only `color`, `dimension`,
   `fontFamily`, and `fontWeight` types are mapped; other types are skipped with
